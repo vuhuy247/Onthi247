@@ -1489,8 +1489,70 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
     bQuiz.onclick=function(){quiz('Soạn 10 câu trắc nghiệm tiếng Việt chỉ dựa trên tài liệu, có vận dụng.',false);};
     bExam.onclick=function(){quiz('Tài liệu là một đề thi. Chép lại TẤT CẢ câu trắc nghiệm có trong đề, giữ nguyên lời văn và thứ tự phương án, không thêm câu mới. Đề có đánh dấu đáp án thì theo đề; không có thì tự giải và mở đầu explain bằng "(Đáp án do AI giải)". Không có câu trắc nghiệm nào thì trả về mảng rỗng.',true);};
   }
-  open.onclick=function(){back.style.display='block';list();};
-  firebase.auth().onAuthStateChanged(function(u){open.style.display=u?'block':'none';if(!u)back.style.display='none';});
+  window.openDocs=function(){back.style.display='block';list();};
+  firebase.auth().onAuthStateChanged(function(u){if(!u)back.style.display='none';});
+})();
+</script>
+<script>
+(function(){
+  if(!window.firebase||!firebase.auth)return;
+  function get(){try{return JSON.parse(localStorage.getItem('progress_v1'))||{};}catch(e){return {};}}
+  function num(e){return e?Number((e.textContent.match(/\d+/)||[0])[0]):0;}
+  function addNav(d,ref){
+    var p=ref.parentElement;if(p.querySelector('[data-up]'))return;
+    var b=d.createElement('button');b.type='button';b.className=ref.className.replace(/\bactive\b/,'');b.setAttribute('data-up','1');
+    var s=d.createElement('span');s.textContent='📤 Up đề';b.appendChild(s);
+    b.onclick=function(e){e.preventDefault();e.stopPropagation();window.openDocs();};
+    if(ref.hasAttribute('data-tab')&&ref.classList.contains('nav-btn'))p.appendChild(b);else p.insertBefore(b,ref.nextSibling);
+  }
+  function card(d,view,line,pct){
+    var c=view.querySelector(':scope>[data-hi]');
+    if(!c){
+      c=d.createElement('div');c.setAttribute('data-hi','1');c.style.cssText='background:linear-gradient(135deg,#0f766e,#4f46e5);color:#fff;border-radius:16px;padding:18px 20px;margin-bottom:16px;font-family:system-ui,sans-serif';
+      ['font-size:20px;font-weight:800','margin:4px 0 10px;font-size:14px','height:8px;border-radius:99px;background:#ffffff40;overflow:hidden'].forEach(function(css){var e=d.createElement('div');e.style.cssText=css;c.appendChild(e);});
+      var bar=d.createElement('div');bar.style.cssText='height:100%;background:#5eead4;width:0';c.children[2].appendChild(bar);view.prepend(c);
+    }
+    var hi='👋 Chào '+firebase.auth().currentUser.email.split('@')[0]+'!';
+    if(c.children[0].textContent!==hi)c.children[0].textContent=hi;
+    if(c.children[1].textContent!==line)c.children[1].textContent=line;
+    c.children[2].firstChild.style.width=Math.min(100,pct)+'%';
+  }
+  function track(d,sub){
+    var all=get(),m=all[sub]||(all[sub]={}),changed=false;
+    d.querySelectorAll('.q-explain, div > strong:first-child').forEach(function(x){
+      if(sub==='ptct'&&!/^[✅❌]/.test(x.textContent))return;
+      var q=x.closest('.q-card, [id*="-mcq-"], [id*="-tf-"]');if(!q)return;
+      if(sub==='lsd'&&!q.querySelector('.correct,.wrong'))return;
+      var k=sub==='ptct'?q.id:q.textContent.replace(/Câu\s*\d+/,'').replace(/\s+/g,' ').trim().slice(0,100);
+      var ok=sub==='lsd'?!q.querySelector('.wrong'):!Array.from(q.querySelectorAll('strong')).some(function(t){return t.textContent.indexOf('❌')===0;});
+      if(m[k]!==(ok?1:0)){m[k]=ok?1:0;changed=true;}
+    });
+    if(changed)localStorage.setItem('progress_v1',JSON.stringify(all));
+    return Object.values(m);
+  }
+  function quizCard(d,sub,view,total){
+    var v=track(d,sub),done=v.length,right=v.filter(Boolean).length;
+    card(d,view,'Tiến độ: đã làm '+done+'/'+total+' câu'+(done?' · đúng '+Math.round(right/done*100)+'%':''),total?done/total*100:0);
+  }
+  setInterval(function(){
+    if(!firebase.auth().currentUser)return;
+    var side=document.querySelectorAll('.nav-btn');
+    side.forEach(function(b){if(b.hasAttribute('data-tab'))addNav(document,b.parentElement.querySelectorAll('.nav-btn[data-tab]')[0]);});
+    var v0=document.getElementById('tab-0');
+    if(v0){
+      var all=get(),seen=all.math||[],panels=Array.from(document.querySelectorAll('.tab-panel'));
+      var now=panels.findIndex(function(p){return !p.classList.contains('hidden');});
+      if(!document.body.classList.contains('other')&&now>=0&&seen.indexOf(now)<0){seen.push(now);all.math=seen;localStorage.setItem('progress_v1',JSON.stringify(all));}
+      card(document,v0,'Tiến độ: đã xem '+seen.length+'/'+panels.length+' mục',seen.length/panels.length*100);
+    }
+    [['lsd','lsdFrame','.nav-item[data-view="quiz"]','#view-overview'],['ptct','ptctFrame','.main-tab-btn[data-tab="tab-4"]','#tab-1']].forEach(function(c){
+      var f=document.getElementById(c[1]),d=f&&f.contentDocument;if(!d||!d.body)return;
+      var nav=d.querySelector(c[2]),view=d.querySelector(c[3]);if(!nav||!view)return;
+      addNav(d,nav);
+      var total=c[0]==='lsd'?num(nav):num(nav.querySelector('small'))+num(d.querySelector('.main-tab-btn[data-tab="tab-3"] small'));
+      quizCard(d,c[0],view,total);
+    });
+  },800);
 })();
 </script>
 </body>
