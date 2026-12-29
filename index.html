@@ -120,7 +120,7 @@ body>header.lg\:hidden{top:56px}
 </head>
 <body class="bg-[#f8fafc] text-[#0f172a] dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
 <nav id="subbar" class="no-print" aria-label="Chọn môn"></nav>
-<div id="empty"><h2 id="emptyName"></h2><p>Môn này chưa có nội dung.</p><button onclick="renameSubject()">Đổi tên môn</button></div>
+<div id="empty"><h2 id="emptyName"></h2><p>Môn này chưa có nội dung.</p><button onclick="renameSubject()">Đổi tên môn</button> <button onclick="uploadContent(current)">⬆ Tải nội dung</button></div>
 
 
   <!-- Desktop Fixed Sidebar -->
@@ -1080,12 +1080,81 @@ function pick(id) {
 }
 function ask(old) { const v = prompt('Tên môn học:', old); return v && v.trim(); }
 function renderBar() {
-  const bar = document.getElementById('subbar'); bar.innerHTML = '<b>Học chuyên ngành</b>';
-  const button = (text, fn) => { const x = document.createElement('button'); x.textContent = text; x.onclick = fn; bar.appendChild(x); return x; };
-  subjects.forEach(m => button(m.name, () => pick(m.id)).setAttribute('aria-current', m.id === current));
-  button('+ Thêm môn', () => { const v = ask(''); if (!v) return; const id = 'm' + Date.now(); subjects.push({ id, name: v }); saveSubjects(); pick(id); }).className = 'add';
-  const m = subjects.find(x => x.id === current);
+  const bar = document.getElementById('subbar'); bar.innerHTML = '';
+  const m = subjects.find(x => x.id === current), home = document.getElementById('subPanel');
+  if (!home || home.style.display !== 'block') {
+    const back = document.createElement('button'); back.textContent = '🏠 Trang chủ'; back.onclick = () => showSubjects(true); bar.appendChild(back);
+    const now = document.createElement('button'); now.textContent = m.name; now.setAttribute('aria-current', 'true'); bar.appendChild(now);
+  }
   document.getElementById('emptyName').textContent = m.name;
+  drawSubjects();
+}
+function showSubjects(on) {
+  let p = document.getElementById('subPanel');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'subPanel';
+    p.innerHTML = '<div class="box"><div class="hero"><div><h2></h2><div class="clock"></div><div class="date"></div></div><div class="cal"><div class="head"><button aria-label="Tháng trước">‹</button><b></b><button aria-label="Tháng sau">›</button></div><div class="days"></div></div></div><input type="search" placeholder="Tìm môn..." aria-label="Tìm môn"><div class="list"></div></div>';
+    document.body.appendChild(p);
+    const q = c => p.querySelector(c); let shift = 0, day = '';
+    const cal = () => {
+      const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + shift, 1), grid = q('.days');
+      q('.head b').textContent = 'Tháng ' + (first.getMonth() + 1) + '/' + first.getFullYear();
+      grid.textContent = '';
+      const cell = (text, cls) => { const e = document.createElement('span'); e.textContent = text; e.className = cls || ''; grid.appendChild(e); };
+      ['T2','T3','T4','T5','T6','T7','CN'].forEach(t => cell(t, 'wd'));
+      for (let i = 0; i < (first.getDay() + 6) % 7; i++) cell('');
+      const total = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      for (let d = 1; d <= total; d++) cell(d, shift === 0 && d === now.getDate() ? 'today' : '');
+    };
+    const tick = () => {
+      const now = new Date(), h = now.getHours(), who = document.getElementById('accTriggerName');
+      q('h2').textContent = 'Xin chào' + (who && who.textContent.trim() ? ', ' + who.textContent.trim() : '') + '. Chúc bạn buổi ' + (h < 11 ? 'sáng' : h < 13 ? 'trưa' : h < 18 ? 'chiều' : 'tối') + ' học tốt!';
+      q('.clock').textContent = now.toLocaleTimeString('vi-VN', { hour12: false });
+      if (day !== now.toDateString()) { day = now.toDateString(); q('.date').textContent = now.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); cal(); }
+    };
+    const nav = p.querySelectorAll('.head button');
+    nav[0].onclick = () => { shift--; cal(); };
+    nav[1].onclick = () => { shift++; cal(); };
+    q('input').oninput = drawSubjects;
+    tick(); setInterval(tick, 1000);
+  }
+  p.style.display = on ? 'block' : 'none';
+  if (on) p.querySelector('input').value = '';
+  renderBar();
+}
+function drawSubjects() {
+  const p = document.getElementById('subPanel'); if (!p) return;
+  const list = p.querySelector('.list'), q = p.querySelector('input').value.trim().toLowerCase();
+  const kinds = ['Môn chuyên ngành', 'Môn chung'];
+  const kindOf = s => kinds.includes(s.group) ? s.group : (['lsd', 'ptct'].includes(s.id) ? kinds[1] : kinds[0]);
+  const icon = n => [[/đại số/i, 'ℤ'], [/giải tích/i, '∫'], [/lịch sử/i, '★'], [/chương trình/i, '✎'], [/hình/i, '△'], [/xác suất/i, 'ℙ']].find(x => x[0].test(n))?.[1] || n.charAt(0).toUpperCase();
+  const add = (tag, cls, text, to) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; to.appendChild(e); return e; };
+  list.textContent = '';
+  kinds.forEach((kind, i) => {
+    const items = subjects.filter(s => kindOf(s) === kind && s.name.toLowerCase().includes(q));
+    const head = add('div', 'sec', '', list);
+    add('h3', '', kind, head);
+    add('button', 'adm-only more', '+ Thêm môn', head).onclick = () => {
+      const v = ask(''); if (!v) return;
+      subjects.push({ id: 'm' + Date.now(), name: v, group: kind }); saveSubjects(); drawSubjects();
+    };
+    const grid = add('div', 'grid', '', list);
+    if (!items.length) add('p', 'none', q ? 'Không tìm thấy môn nào.' : 'Chưa có môn nào.', grid);
+    items.forEach(s => {
+      const card = add('div', 'card k' + i, '', grid);
+      const go = add('button', 'go', '', card); add('i', '', icon(s.name), go); add('span', '', s.name, go);
+      go.onclick = () => { showSubjects(false); pick(s.id); };
+      const tools = add('div', 'adm-only tools', '', card);
+      const tool = (text, label, fn) => { const b = add('button', '', text, tools); b.title = label; b.setAttribute('aria-label', label); b.onclick = fn; };
+      if (!['ctds', 'lsd', 'ptct'].includes(s.id)) tool('⬆', 'Tải nội dung', () => uploadContent(s.id));
+      tool('⇄', 'Chuyển sang ' + kinds[1 - i], () => { s.group = kinds[1 - i]; saveSubjects(); drawSubjects(); });
+      if (/^m\d+$/.test(s.id)) tool('🗑', 'Xóa môn', () => {
+        if (!confirm('Xóa môn "' + s.name + '"?')) return;
+        subjects = subjects.filter(x => x.id !== s.id); saveSubjects();
+        if (current === s.id) pick('ctds'); else drawSubjects();
+      });
+    });
+  });
 }
 function renameSubject() { const m = subjects.find(x => x.id === current), v = ask(m.name); if (v) { m.name = v; saveSubjects(); renderBar(); } }
 renderBar();
@@ -1525,23 +1594,8 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
     if(c.getAttribute('data-sig')===sig)return;
     c.setAttribute('data-sig',sig);c.textContent='';
     function el(tag,cls,txt,parent){var e=d.createElement(tag);if(cls)e.className=cls;if(txt!==null)e.textContent=txt;parent.appendChild(e);return e;}
-    var top=el('div','top',null,c);var ava=el('div','ava',pic?'':name.charAt(0),top);ava.title='Đổi ảnh đại diện';ava.style.cursor='pointer';
-    if(pic)ava.style.cssText+=';background:center/cover url("'+pic+'")';
-    function redraw(){c.removeAttribute('data-sig');card(d,view,stats,pct);}
-    ava.onclick=function(){
-      var f=d.createElement('input');f.type='file';f.accept='image/*';
-      f.onchange=function(){
-        if(!f.files[0])return;var img=new Image(),url=URL.createObjectURL(f.files[0]);
-        img.onload=function(){var cv=document.createElement('canvas');cv.width=cv.height=128;var s=Math.min(img.width,img.height);cv.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);URL.revokeObjectURL(url);localStorage.setItem('display_avatar',cv.toDataURL('image/jpeg',.85));redraw();};
-        img.onerror=function(){window.alert('Không đọc được ảnh này, hãy chọn file JPG hoặc PNG.');};
-        img.src=url;
-      };
-      f.click();
-    };
-    var who=el('div','who',null,top);el('div','hi','Chào '+part+', '+name,who);var sub=el('div','sub','Tiến độ ôn tập của bạn · ',who),edit=el('button','',"✏️ Đổi tên",sub);
-    edit.type='button';edit.style.cssText='border:0;background:none;padding:0;color:var(--acc);font:inherit;font-weight:600;cursor:pointer';
-    edit.onclick=function(){var v=window.prompt('Bạn muốn được gọi là gì? (để trống để dùng tên theo email)',name);if(v===null)return;v=v.trim().slice(0,30);if(v)localStorage.setItem('display_name',v);else localStorage.removeItem('display_name');c.removeAttribute('data-sig');card(d,view,stats,pct);};
-    if(pic){var del=el('button','',' · Bỏ ảnh',sub);del.type='button';del.style.cssText=edit.style.cssText;del.onclick=function(){localStorage.removeItem('display_avatar');redraw();};}
+    var top=el('div','top',null,c);
+    var who=el('div','who',null,top);el('div','hi','Chào '+part+', '+name,who);el('div','sub','Tiến độ ôn tập của bạn',who);
     el('div','pct',p+'%',top);
     el('i','',null,el('div','bar',null,c)).style.width=p+'%';
     var row=el('div','stats',null,c);
@@ -3528,5 +3582,89 @@ body.is-admin #subbar b::after{content:" 👑"}
   });
 })();
 </script>
+<style>
+#subPanel{display:none;position:fixed;left:0;right:0;top:56px;bottom:0;z-index:59;overflow:auto;padding:24px 16px 80px;background:radial-gradient(900px 520px at 0 0,#5eead466,transparent 65%),radial-gradient(800px 520px at 100% 100%,#fcd34d55,transparent 65%),linear-gradient(#0f766e14 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#0f766e14 1px,transparent 1px) 0 0/28px 28px,#e9f5f2;color:#0f172a}
+#subPanel .box{max-width:1040px;margin:auto}
+#subPanel .hero{display:flex;flex-wrap:wrap;gap:24px;align-items:center;padding:28px;border-radius:24px;background:linear-gradient(135deg,#043f3a,#0f766e);color:#fff;box-shadow:0 18px 40px #064e4840}
+#subPanel .hero>div:first-child{flex:1;min-width:240px}
+#subPanel h2{font-size:22px;font-weight:600;line-height:1.4}
+#subPanel .clock{font-size:clamp(48px,9vw,84px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:#fcd34d}
+#subPanel .date{font-size:17px}
+#subPanel .date::first-letter{text-transform:uppercase}
+#subPanel .cal{width:290px;max-width:100%;padding:12px;border-radius:16px;background:#fff;color:#0f172a}
+#subPanel .head{display:flex;justify-content:space-between;align-items:center}
+#subPanel .head button{width:32px;height:32px;font-size:20px}
+#subPanel .days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;line-height:30px}
+#subPanel .wd{font-weight:700;color:#0f766e}
+#subPanel .today{border-radius:8px;background:#f59e0b;font-weight:800}
+#subPanel input{width:100%;margin-top:20px;padding:12px 16px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#0f172a}
+#subPanel .sec{display:flex;justify-content:space-between;align-items:center;margin:24px 0 10px}
+#subPanel h3{font-size:19px;font-weight:800;color:#064e48}
+#subPanel .more{padding:6px 12px;border:1px solid #0f766e;border-radius:10px;color:#0f766e;font-weight:700}
+#subPanel .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+#subPanel .card{display:flex;align-items:center;padding:10px;border-radius:18px;background:#fff;border:1px solid #d5e8e4;box-shadow:0 8px 20px #0f766e1a}
+#subPanel .card:hover{border-color:#0f766e}
+#subPanel .go{flex:1;display:flex;align-items:center;gap:14px;text-align:left;font-weight:700}
+#subPanel i{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:14px;background:#0f766e;color:#fff;font:600 28px serif}
+#subPanel .k1 i{background:#f59e0b;color:#422006}
+#subPanel .tools{display:flex}
+#subPanel .tools button{padding:4px 6px}
+#subPanel .none{color:#64748b}
+.dark #subPanel{background:#0f172a;color:#e2e8f0}
+.dark #subPanel .card,.dark #subPanel input{background:#1e293b;border-color:#334155;color:#e2e8f0}
+.dark #subPanel h3{color:#99f6e4}
+</style>
+<!-- NỘI DUNG MÔN DO ADMIN TẢI LÊN -->
+<style>#subFrame{display:none;position:fixed;left:0;top:56px;width:100%;height:calc(100% - 56px);border:0;z-index:20;background:#fff}
+body.custom{overflow:hidden}body.custom #subFrame{display:block}body.custom #empty{display:none!important}</style>
+<iframe id="subFrame" title="Nội dung môn"></iframe>
+<script>
+(function(){
+  const built=['ctds','lsd','ptct'], frame=document.getElementById('subFrame');
+  const ref=id=>firebase.firestore().collection('content').doc(id);
+  const part=(id,at,i)=>ref(id).collection('parts').doc(at+'_'+i);
+  let shown='';
+  async function load(id){
+    document.body.classList.remove('custom');
+    if(built.includes(id))return;
+    try{
+      const meta=await ref(id).get();
+      if(current!==id||!meta.exists)return;
+      const {at,n}=meta.data();
+      if(shown!==id+at){
+        const parts=await Promise.all(Array.from({length:n},(_,i)=>part(id,at,i).get()));
+        if(current!==id)return;
+        frame.srcdoc=parts.map(p=>p.data().t).join('');shown=id+at;
+      }
+      document.body.classList.add('custom');
+    }catch(e){alert('Không tải được nội dung môn: '+(e.code||e.message));}
+  }
+  const oldPick=pick;
+  pick=function(id){oldPick(id);load(id);};
+  window.uploadContent=function(id){
+    const input=document.createElement('input');input.type='file';input.accept='.html,.htm';
+    input.onchange=async()=>{
+      const file=input.files[0];if(!file)return;
+      if(file.size>4e6){alert('File quá lớn (tối đa 4 MB).');return;}
+      try{
+        const text=await file.text(),chunks=[];
+        for(let a=0,b;a<text.length;a=b){
+          b=Math.min(text.length,a+200000);
+          const c=text.charCodeAt(b-1);if(b<text.length&&c>=0xD800&&c<=0xDBFF)b--;
+          chunks.push(text.slice(a,b));
+        }
+        const old=(await ref(id).get()).data(),at=Date.now();
+        for(let i=0;i<chunks.length;i++)await part(id,at,i).set({t:chunks[i]});
+        await ref(id).set({at:at,n:chunks.length,file:file.name});
+        if(old)for(let i=0;i<old.n;i++)await part(id,old.at,i).delete();
+        alert('Đã tải nội dung lên. Mọi người được duyệt đều xem được.');
+        if(current===id)load(id);
+      }catch(e){alert('Chưa tải lên được: '+(e.code||e.message));}
+    };
+    input.click();
+  };
+})();
+</script>
+<script>showSubjects(true);</script>
 </body>
 </html>
