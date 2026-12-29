@@ -1131,7 +1131,7 @@ function drawSubjects() {
   const add = (tag, cls, text, to) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; to.appendChild(e); return e; };
   list.textContent = '';
   kinds.forEach((kind, i) => {
-    const items = subjects.filter(s => kindOf(s) === kind && s.name.toLowerCase().includes(q));
+    const items = subjects.filter(s => !s.hidden && kindOf(s) === kind && s.name.toLowerCase().includes(q));
     const head = add('div', 'sec', '', list);
     add('h3', '', kind, head);
     add('button', 'adm-only more', '+ Thêm môn', head).onclick = () => {
@@ -1148,13 +1148,17 @@ function drawSubjects() {
       const tool = (text, label, fn) => { const b = add('button', '', text, tools); b.title = label; b.setAttribute('aria-label', label); b.onclick = fn; };
       if (!['ctds', 'lsd', 'ptct'].includes(s.id)) tool('⬆', 'Tải nội dung', () => uploadContent(s.id));
       tool('⇄', 'Chuyển sang ' + kinds[1 - i], () => { s.group = kinds[1 - i]; saveSubjects(); drawSubjects(); });
-      if (/^m\d+$/.test(s.id)) tool('🗑', 'Xóa môn', () => {
+      tool('🗑', 'Xóa môn', () => {
         if (!confirm('Xóa môn "' + s.name + '"?')) return;
-        subjects = subjects.filter(x => x.id !== s.id); saveSubjects();
-        if (current === s.id) pick('ctds'); else drawSubjects();
+        s.hidden = true; saveSubjects(); drawSubjects();
       });
     });
   });
+  const gone = subjects.filter(s => s.hidden);
+  if (gone.length) {
+    const box = add('div', 'adm-only', '', list); add('h3', '', 'Đã xóa', add('div', 'sec', '', box));
+    gone.forEach(s => add('button', 'more', '↩ Khôi phục ' + s.name, box).onclick = () => { delete s.hidden; saveSubjects(); drawSubjects(); });
+  }
 }
 function renameSubject() { const m = subjects.find(x => x.id === current), v = ask(m.name); if (v) { m.name = v; saveSubjects(); renderBar(); } }
 renderBar();
