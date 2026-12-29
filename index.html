@@ -3438,7 +3438,7 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
 <!-- ==================== HẾT TÍCH HỢP NÚT TÀI KHOẢN GỘP ==================== -->
 <!-- PHÂN QUYỀN QUẢN TRỊ / NGƯỜI DÙNG -->
 <style>
-body:not(.is-admin) #subbar .add,body:not(.is-admin) #empty button,body:not(.is-admin) .adm-only{display:none!important}
+body:not(.is-admin) #subbar .add,body:not(.is-admin) #empty button,body:not(.is-admin) [data-up],body:not(.is-admin) .adm-only{display:none!important}
 body.is-admin #subbar b::after{content:" 👑"}
 </style>
 <script>
@@ -3448,22 +3448,77 @@ body.is-admin #subbar b::after{content:" 👑"}
   function ref(){return firebase.firestore().collection('shared').doc('config');}
   function publish(){ref().set({subjects:subjects}).catch(function(e){alert('Chưa lưu được cho mọi người: '+e.code);});}
   saveSubjects=function(){localSave();if(isAdmin)publish();};
+  // Chỉ admin mở được hộp Up đề
+  var openDocs=window.openDocs;
+  window.openDocs=function(){if(isAdmin&&openDocs)openDocs();};
+  function markFrames(){['lsdFrame','ptctFrame'].forEach(function(id){var f=document.getElementById(id),d=f&&f.contentDocument;if(d&&d.documentElement)d.documentElement.toggleAttribute('data-admin',isAdmin);});}
   // Ẩn nút "+ Thêm môn" bên trong các môn nhúng
   ['lsdFrame','ptctFrame'].forEach(function(id){
     var f=document.getElementById(id);if(!f)return;
-    f.addEventListener('load',function(){var d=f.contentDocument,s=d.createElement('style');s.textContent='.subject-pill-add{display:none!important}';d.head.appendChild(s);});
+    f.addEventListener('load',function(){var d=f.contentDocument,s=d.createElement('style');s.textContent='.subject-pill-add,html:not([data-admin]) [data-up]{display:none!important}';d.head.appendChild(s);markFrames();});
   });
   firebase.auth().onAuthStateChanged(async function(u){
     if(stop){stop();stop=null;}
-    isAdmin=false;document.body.classList.remove('is-admin');
+    isAdmin=false;document.body.classList.remove('is-admin');markFrames();
     if(!u)return;
     try{isAdmin=(await firebase.firestore().collection('admins').doc(u.uid).get()).exists;}catch(e){console.warn('Không kiểm tra được quyền',e.code);}
-    document.body.classList.toggle('is-admin',isAdmin);
+    document.body.classList.toggle('is-admin',isAdmin);markFrames();
     stop=ref().onSnapshot(function(s){
       if(!s.exists){if(isAdmin)publish();return;}
       subjects=s.data().subjects;localSave();
       if(!subjects.some(function(m){return m.id===current;}))pick('ctds');else renderBar();
     },function(e){console.warn('Không đọc được dữ liệu chung',e.code);});
+  });
+})();
+</script>
+<!-- DUYỆT NGƯỜI DÙNG -->
+<script>
+(function(){
+  if(!window.firebase||!firebase.auth||!firebase.firestore)return;
+  var BTN='margin:4px;padding:7px 14px;border-radius:9px;border:1px solid #0f766e;background:#fff;color:#0f766e;font:700 14px system-ui,sans-serif;cursor:pointer;';
+  function el(tag,css,txt,p){var e=document.createElement(tag);e.style.cssText=css||'';if(txt)e.textContent=txt;if(p)p.appendChild(e);return e;}
+  var wall=el('div','position:fixed;inset:0;z-index:2147483600;display:none;overflow:auto;padding:20vh 20px;background:#042f2e;color:#fff;text-align:center;font:18px/1.6 system-ui,sans-serif',null,document.body);
+  var msg=el('p','',null,wall);
+  el('button',BTN,'Đăng xuất',wall).onclick=function(){firebase.auth().signOut().then(function(){location.reload();});};
+  var open=el('button',BTN+'position:fixed;left:12px;bottom:12px;z-index:9001;display:none;box-shadow:0 6px 16px #0004','👥 Duyệt',document.body);
+  var back=el('div','position:fixed;inset:0;z-index:11500;display:none;overflow:auto;padding:24px 12px;background:#0f172acc',null,document.body);
+  var box=el('div','max-width:560px;margin:auto;padding:16px;border-radius:14px;background:#fff;color:#0f172a;font:15px/1.6 system-ui,sans-serif',null,back);
+  el('button',BTN+'float:right','Đóng',box).onclick=function(){back.style.display='none';};
+  el('b','','Duyệt người dùng',box);
+  var list=el('div','clear:both',null,box);
+  open.onclick=function(){back.style.display='block';};
+  var stop=null;
+  function block(t){msg.textContent=t;wall.style.display='block';}
+  function fail(e){block('Không kiểm tra được quyền truy cập ('+e.code+'). Hãy báo quản trị viên.');}
+  firebase.auth().onAuthStateChanged(async function(u){
+    if(stop){stop();stop=null;}
+    wall.style.display=open.style.display=back.style.display='none';
+    if(!u)return;
+    var db=firebase.firestore(),members=db.collection('members');
+    try{
+      if((await db.collection('admins').doc(u.uid).get()).exists){
+        open.style.display='block';
+        stop=members.onSnapshot(function(q){
+          var rows=q.docs.map(function(d){return Object.assign({id:d.id},d.data());}).sort(function(a,b){return a.ok-b.ok||b.at-a.at;});
+          var n=rows.filter(function(r){return !r.ok;}).length;
+          open.textContent='👥 Duyệt'+(n?' ('+n+')':'');
+          list.textContent=rows.length?'':'Chưa có ai xin vào.';
+          rows.forEach(function(r){
+            var row=el('div','display:flex;align-items:center;gap:8px;border-top:1px solid #e2e8f0',null,list);
+            el('span','flex:1;overflow-wrap:anywhere',(r.ok?'✅ ':'⏳ ')+r.email,row);
+            el('button',BTN,r.ok?'Khóa':'Duyệt',row).onclick=function(){members.doc(r.id).update({ok:!r.ok}).catch(function(e){alert('Lỗi: '+e.code);});};
+          });
+        },function(e){list.textContent='Lỗi: '+e.code+' (kiểm tra Rules)';});
+        return;
+      }
+      var mine=members.doc(u.uid),waiting=false;
+      stop=mine.onSnapshot(function(s){
+        if(s.exists&&s.data().ok===true){if(waiting)location.reload();return;}
+        waiting=true;
+        block('Tài khoản '+u.email+' đang chờ quản trị viên duyệt.');
+        if(!s.exists)mine.set({email:u.email,ok:false,at:Date.now()}).catch(fail);
+      },fail);
+    }catch(e){fail(e);}
   });
 })();
 </script>
