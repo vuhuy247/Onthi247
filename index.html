@@ -2900,8 +2900,6 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
     color: "account_avatar_color"
   };
 
-  // Danh sách email được hiện nút Quản trị
-  const ADMIN_EMAILS = ["nongvuhuy12345@gmail.com"];
 
   const AVATAR_COLORS = [
     "#0f766e",
@@ -3005,7 +3003,7 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
     const handle = rawHandle ? (rawHandle.startsWith("@") ? rawHandle : "@" + rawHandle) : makeHandle(name);
     const avatarUrl = localStorage.getItem(KEYS.avatar) || "";
     const avatarColor = localStorage.getItem(KEYS.color) || AVATAR_COLORS[0];
-    const isAdmin = Boolean(email && ADMIN_EMAILS.includes(email.toLowerCase()));
+    const isAdmin = Boolean(email) && document.body.classList.contains('is-admin');
     return { name, handle, email, avatarUrl, avatarColor, isAdmin };
   }
 
