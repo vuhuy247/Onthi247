@@ -2730,6 +2730,13 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
       <span>Quản trị</span>
     </button>
 
+    <button type="button" class="acc-dropdown-item adm-only" id="accBtnMembers" role="menuitem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M16 11l2 2 4-4"></path>
+      </svg>
+      <span id="accMembersText">Duyệt người dùng</span>
+    </button>
+
     <button type="button" class="acc-dropdown-item" id="accBtnRename" role="menuitem">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="10" cy="8" r="3.5"></circle>
@@ -3480,28 +3487,27 @@ body.is-admin #subbar b::after{content:" 👑"}
   var wall=el('div','position:fixed;inset:0;z-index:2147483600;display:none;overflow:auto;padding:20vh 20px;background:#042f2e;color:#fff;text-align:center;font:18px/1.6 system-ui,sans-serif',null,document.body);
   var msg=el('p','',null,wall);
   el('button',BTN,'Đăng xuất',wall).onclick=function(){firebase.auth().signOut().then(function(){location.reload();});};
-  var open=el('button',BTN+'position:fixed;left:12px;bottom:12px;z-index:9001;display:none;box-shadow:0 6px 16px #0004','👥 Duyệt',document.body);
+  var open=document.getElementById('accBtnMembers'),label=document.getElementById('accMembersText');
   var back=el('div','position:fixed;inset:0;z-index:11500;display:none;overflow:auto;padding:24px 12px;background:#0f172acc',null,document.body);
   var box=el('div','max-width:560px;margin:auto;padding:16px;border-radius:14px;background:#fff;color:#0f172a;font:15px/1.6 system-ui,sans-serif',null,back);
   el('button',BTN+'float:right','Đóng',box).onclick=function(){back.style.display='none';};
   el('b','','Duyệt người dùng',box);
   var list=el('div','clear:both',null,box);
-  open.onclick=function(){back.style.display='block';};
+  open.onclick=function(){document.getElementById('accDropdown').classList.remove('open');back.style.display='block';};
   var stop=null;
   function block(t){msg.textContent=t;wall.style.display='block';}
   function fail(e){block('Không kiểm tra được quyền truy cập ('+e.code+'). Hãy báo quản trị viên.');}
   firebase.auth().onAuthStateChanged(async function(u){
     if(stop){stop();stop=null;}
-    wall.style.display=open.style.display=back.style.display='none';
+    wall.style.display=back.style.display='none';
     if(!u)return;
     var db=firebase.firestore(),members=db.collection('members');
     try{
       if((await db.collection('admins').doc(u.uid).get()).exists){
-        open.style.display='block';
         stop=members.onSnapshot(function(q){
           var rows=q.docs.map(function(d){return Object.assign({id:d.id},d.data());}).sort(function(a,b){return a.ok-b.ok||b.at-a.at;});
           var n=rows.filter(function(r){return !r.ok;}).length;
-          open.textContent='👥 Duyệt'+(n?' ('+n+')':'');
+          label.textContent='Duyệt người dùng'+(n?' ('+n+')':'');
           list.textContent=rows.length?'':'Chưa có ai xin vào.';
           rows.forEach(function(r){
             var row=el('div','display:flex;align-items:center;gap:8px;border-top:1px solid #e2e8f0',null,list);
