@@ -1700,7 +1700,7 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
   function el(tag,cls,html,p){var e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;if(p)p.appendChild(e);return e;}
   var box=el('div','','');box.id='sp';
   var hd=el('div','hd','',box),title=el('b','','',hd);title.style.flex='1';
-  var pick=el('button','','Chọn file PDF',hd);
+  var pick=el('button','adm-only','Chọn file PDF',hd);
   var bd=el('div','bd','',box),left=el('div','l','',bd),dv=el('div','dv','',bd),right=el('div','r','',bd);
   var file=el('input','','',box);file.type='file';file.accept='application/pdf';file.style.display='none';
   var cur,url='';
@@ -3438,5 +3438,36 @@ body.ptct{overflow:hidden}body.ptct #ptctFrame{display:block}body.ptct #empty{di
 })();
 </script>
 <!-- ==================== HẾT TÍCH HỢP NÚT TÀI KHOẢN GỘP ==================== -->
+<!-- PHÂN QUYỀN QUẢN TRỊ / NGƯỜI DÙNG -->
+<style>
+body:not(.is-admin) #subbar .add,body:not(.is-admin) #empty button,body:not(.is-admin) .adm-only{display:none!important}
+body.is-admin #subbar b::after{content:" 👑"}
+</style>
+<script>
+(function(){
+  if(!window.firebase||!firebase.auth||!firebase.firestore)return;
+  var isAdmin=false,stop=null,localSave=saveSubjects;
+  function ref(){return firebase.firestore().collection('shared').doc('config');}
+  function publish(){ref().set({subjects:subjects}).catch(function(e){alert('Chưa lưu được cho mọi người: '+e.code);});}
+  saveSubjects=function(){localSave();if(isAdmin)publish();};
+  // Ẩn nút "+ Thêm môn" bên trong các môn nhúng
+  ['lsdFrame','ptctFrame'].forEach(function(id){
+    var f=document.getElementById(id);if(!f)return;
+    f.addEventListener('load',function(){var d=f.contentDocument,s=d.createElement('style');s.textContent='.subject-pill-add{display:none!important}';d.head.appendChild(s);});
+  });
+  firebase.auth().onAuthStateChanged(async function(u){
+    if(stop){stop();stop=null;}
+    isAdmin=false;document.body.classList.remove('is-admin');
+    if(!u)return;
+    try{isAdmin=(await firebase.firestore().collection('admins').doc(u.uid).get()).exists;}catch(e){console.warn('Không kiểm tra được quyền',e.code);}
+    document.body.classList.toggle('is-admin',isAdmin);
+    stop=ref().onSnapshot(function(s){
+      if(!s.exists){if(isAdmin)publish();return;}
+      subjects=s.data().subjects;localSave();
+      if(!subjects.some(function(m){return m.id===current;}))pick('ctds');else renderBar();
+    },function(e){console.warn('Không đọc được dữ liệu chung',e.code);});
+  });
+})();
+</script>
 </body>
 </html>
